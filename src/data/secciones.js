@@ -7,6 +7,7 @@ export const SECCIONES_MENU = [
     { id: 'arbolobjetivos', label: 'Árbol de objetivos' },
     { id: 'planteamiento', label: 'Planteamiento del problema' },
     { id: 'objetivos', label: 'Objetivos' },
+    { id: 'introduccion', label: 'Introducción' },
     { id: 'justificacion', label: 'Justificación' },
     { id: 'alcances', label: 'Alcances y limitaciones' },
     { id: 'marco', label: 'Marco referencial' },
@@ -14,7 +15,6 @@ export const SECCIONES_MENU = [
     { id: 'fases', label: 'Desarrollo de las fases' },
     { id: 'resultados', label: 'Resultados y discusión' },
     { id: 'conclusiones', label: 'Conclusiones' },
-    { id: 'introduccion', label: 'Introducción' },
     { id: 'resumen', label: 'Resumen' },
     { id: 'referencias', label: 'Referencias' },
 ];

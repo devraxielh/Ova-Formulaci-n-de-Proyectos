@@ -249,7 +249,7 @@ const esInvitadoComun = (u) => u?.email === INVITADO_COMUN;
 
 // Secciones del menú que un profesor puede habilitar a sus estudiantes, grupo por grupo, para que no se adelanten.
 // Sin registro para el grupo, todas están habilitadas. «Mi proyecto» y la cuenta nunca se bloquean.
-const SECCIONES_MENU = ['ideacion', 'titulo', 'pregunta', 'arbol', 'arbolobjetivos', 'planteamiento', 'objetivos', 'justificacion', 'alcances', 'marco', 'metodologia', 'fases', 'resultados', 'conclusiones', 'introduccion', 'resumen', 'referencias'];
+const SECCIONES_MENU = ['ideacion', 'titulo', 'pregunta', 'arbol', 'arbolobjetivos', 'planteamiento', 'objetivos', 'introduccion', 'justificacion', 'alcances', 'marco', 'metodologia', 'fases', 'resultados', 'conclusiones', 'resumen', 'referencias'];
 db.exec("CREATE TABLE IF NOT EXISTS secciones_grupo (teacher_id INTEGER NOT NULL, grupo TEXT NOT NULL DEFAULT '', secciones TEXT NOT NULL, PRIMARY KEY (teacher_id, grupo))");
 const leerSecciones = (texto) => { try { const l = JSON.parse(texto); return Array.isArray(l) ? SECCIONES_MENU.filter((x) => l.includes(x)) : null; } catch { return null; } };
 // Lo que puede construir un estudiante: null = todo; una lista = solo esas secciones.
@@ -2630,6 +2630,29 @@ app.get('/api/buscar/normas', requireUser, searchLimit, async (req, res) => {
 /* ---------- Proxy de IA ---------- */
 
 const AI_ESPERA_MAX = Math.max(1, parseInt(process.env.AI_RETRY_MAX_SECONDS, 10) || 25); // segundos que se espera, como mucho, por cada reintento
+// Cuánto pide esperar el proveedor cuando se llena (429): «try again in 13.49s», «12m3.5s», «1h2m», «820ms»,
+// o la cabecera retry-after. Devuelve segundos (0 si no lo dice).
+const esperaDeIA = (upstream, body) => {
+    const dicho = (String(body?.error?.message || '').match(/try again in\s+((?:\d+(?:\.\d+)?\s*(?:ms|h|m|s)\s*)+)/i) || [])[1] || '';
+    const enTexto = [...dicho.matchAll(/(\d+(?:\.\d+)?)\s*(ms|h|m|s)/g)].reduce((t, [, n, u]) => t + Number(n) * ({ ms: 0.001, s: 1, m: 60, h: 3600 }[u]), 0);
+    return Math.max(enTexto, Number(upstream?.headers?.get?.('retry-after')) || 0);
+};
+// «45 s», «3 min 20 s», «1 h 5 min».
+const duracionTexto = (seg) => {
+    const s = Math.max(1, Math.ceil(seg));
+    if (s < 60) return `${s} s`;
+    if (s < 3600) { const m = Math.floor(s / 60); const r = s % 60; return m < 10 && r ? `${m} min ${r} s` : `${Math.ceil(s / 60)} min`; }
+    const h = Math.floor(s / 3600); const m = Math.ceil((s % 3600) / 60);
+    return m ? `${h} h ${m} min` : `${h} h`;
+};
+// Mientras el proveedor esté lleno por un buen rato (más de lo que el servidor espera por su cuenta), no se le
+// vuelve a pedir: se responde de una vez cuánto falta, sin gastar intentos.
+let iaLibreDesde = 0;
+let iaLlenaDiario = false;
+const respuestaIALlena = (res, seg, diario) => res.status(429).json({
+    error: seg ? `El servicio de IA llegó a su límite${diario ? ' de uso de hoy' : ''}. Vuelve a estar disponible en ${duracionTexto(seg)}.` : 'El servicio de IA está saturado. Inténtalo de nuevo en un minuto.',
+    code: 'ia_saturada', espera: seg ? Math.ceil(seg) : null, diario: Boolean(diario),
+});
 const aiLimit = rateLimit({
     name: 'ai',
     limit: 60,
@@ -2677,6 +2700,8 @@ app.post('/api/ai/chat', requireUser, aiLimit, async (req, res) => {
     if (req.body.response_format?.type === 'json_object') payload.response_format = { type: 'json_object' };
     if (GROQ_MODEL.startsWith('openai/gpt-oss') && GROQ_REASONING_EFFORT) payload.reasoning_effort = GROQ_REASONING_EFFORT;
 
+    if (Date.now() < iaLibreDesde) return respuestaIALlena(res, (iaLibreDesde - Date.now()) / 1000, iaLlenaDiario);
+
     try {
         const pedir = () => fetch(GROQ_URL, {
             method: 'POST',
@@ -2697,7 +2722,7 @@ app.post('/api/ai/chat', requireUser, aiLimit, async (req, res) => {
         // se puede volver a pedir: si es poco, el servidor espera y reintenta (hasta dos veces) en lugar de devolverle
         // el fallo al estudiante. Con varias cuentas a la vez, esto convierte un rechazo en unos segundos de espera.
         for (let intento = 0; intento < 2 && upstream.status === 429; intento += 1) {
-            const dicho = Number((String(body?.error?.message || '').match(/try again in ([\d.]+)\s*s/i) || [])[1]) || Number(upstream.headers.get('retry-after')) || 0;
+            const dicho = esperaDeIA(upstream, body);
             if (!dicho || dicho > AI_ESPERA_MAX) break;
             // eslint-disable-next-line no-await-in-loop
             await new Promise((ok) => { setTimeout(ok, dicho * 1000 + 300 + (process.env.NODE_ENV === 'test' ? 0 : Math.random() * 1500)); });
@@ -2713,11 +2738,13 @@ app.post('/api/ai/chat', requireUser, aiLimit, async (req, res) => {
             marcarServicio('ia', false, upstream.status === 429 ? `saturada (429): ${String(body?.error?.message || '').replace(/ in organization `[^`]*`/, '')}` : aiState.lastError);
             logError('ia', `La IA respondió ${upstream.status}`, body?.error?.message, req.user?.id || null);
             if (aiState.fails >= 3) alertar('ia', 'La IA está fallando', `Van ${aiState.fails} solicitudes seguidas con error. Último: ${aiState.lastError}`);
-            const status = upstream.status === 429 ? 429 : 502;
-            const error = status === 429
-                ? 'El servicio de IA está saturado. Inténtalo de nuevo en un minuto.'
-                : 'El servicio de IA no respondió correctamente. Inténtalo de nuevo.';
-            return res.status(status).json({ error });
+            if (upstream.status === 429) {
+                const seg = esperaDeIA(upstream, body);
+                const diario = /per day|\bTPD\b|\bRPD\b/i.test(String(body?.error?.message || ''));
+                if (seg > AI_ESPERA_MAX) { iaLibreDesde = Date.now() + seg * 1000; iaLlenaDiario = diario; }
+                return respuestaIALlena(res, seg, diario);
+            }
+            return res.status(502).json({ error: 'El servicio de IA no respondió correctamente. Inténtalo de nuevo.' });
         }
         aiState.fails = 0;
         aiState.lastOk = Date.now();

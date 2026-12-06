@@ -29,7 +29,7 @@ const evaluarSeccion = async (id, diag) => {
             const r = await api.chat({ messages: mensajes, temperature: 0.2, max_tokens: 1300, response_format: { type: 'json_object' } });
             return leerEvaluacion(id, r?.choices?.[0]?.message?.content || '');
         } catch (err) {
-            if (intento === 1 || err?.code === 'cuota_ia' || err?.status === 401 || err?.status === 403) throw err;
+            if (intento === 1 || err?.code === 'cuota_ia' || err?.code === 'ia_saturada' || err?.status === 401 || err?.status === 403) throw err;
             // El servicio de IA limita el texto por minuto: se da tiempo a que se libere antes del segundo intento.
             // eslint-disable-next-line no-await-in-loop
             await esperar(err?.status === 429 || err?.status === 504 ? 30000 : 6000);
@@ -97,9 +97,9 @@ const EvaluarProyecto = () => {
             return true;
         } catch (err) {
             if (mia !== tanda.current) return false;
-            const mensaje = err?.code === 'cuota_ia' ? err.message : err?.message?.includes('JSON') ? 'La IA respondió en un formato inesperado. Inténtalo de nuevo.' : (err?.message || 'No se pudo evaluar esta sección.');
+            const mensaje = err?.code === 'cuota_ia' || err?.code === 'ia_saturada' ? err.message : err?.message?.includes('JSON') ? 'La IA respondió en un formato inesperado. Inténtalo de nuevo.' : (err?.message || 'No se pudo evaluar esta sección.');
             setEvaluaciones((prev) => ({ ...prev, [id]: { estado: 'error', error: mensaje } }));
-            return err?.code !== 'cuota_ia';
+            return err?.code !== 'cuota_ia' && err?.code !== 'ia_saturada'; // sin cupo o con la IA llena, se detiene la tanda
         }
     };
     // Una sección tras otra: el servicio de IA limita cuánto texto acepta por minuto.

@@ -2,11 +2,12 @@ import { aplicarEstilo, aplicarEstiloEnJson, estiloVacio, textoEstilo } from './
 // Cliente del API propio (/api). La sesión viaja en una cookie httpOnly.
 
 export class ApiError extends Error {
-    constructor(message, status, code) {
+    constructor(message, status, code, data = {}) {
         super(message);
         this.name = 'ApiError';
         this.status = status;
         this.code = code;
+        this.data = data;
     }
 }
 
@@ -25,7 +26,7 @@ async function request(path, { method = 'GET', body } = {}) {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new ApiError(data.error || 'El servidor no pudo completar la solicitud.', response.status, data.code);
+        throw new ApiError(data.error || 'El servidor no pudo completar la solicitud.', response.status, data.code, data);
     }
     return data;
 }
@@ -67,9 +68,15 @@ export const api = {
     uploadFile: (id, payload) => request(`/projects/${id}/files`, { method: 'POST', body: payload }),
     deleteFile: (id, fid) => request(`/projects/${id}/files/${fid}`, { method: 'DELETE' }),
     fileUrl: (id, fid) => `/api/projects/${id}/files/${fid}`,
-    // Si la cuenta agotó su cuota de IA, se avisa siempre (cada módulo muestra su propio mensaje genérico de fallo).
+    // Si la cuenta agotó su cuota de IA, o el servicio de IA se llenó, se avisa siempre (cada módulo muestra su propio
+    // mensaje genérico de fallo). Si el servicio se llenó, el aviso dice cuánto falta y a qué hora vuelve.
     chat: (payload) => request('/ai/chat', { method: 'POST', body: payload }).catch((error) => {
-        if (error?.code === 'cuota_ia' && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('psia:aviso', { detail: { texto: error.message, tipo: 'error' } }));
+        if (typeof window !== 'undefined' && (error?.code === 'cuota_ia' || error?.code === 'ia_saturada')) {
+            const espera = Number(error.data?.espera) || 0;
+            const hora = espera >= 60 ? new Date(Date.now() + espera * 1000).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : '';
+            const texto = `${error.message}${hora ? ` (hacia las ${hora})` : ''}`;
+            window.dispatchEvent(new CustomEvent('psia:aviso', { detail: { texto, tipo: 'error', clave: error.code, dura: error.code === 'ia_saturada' ? Math.min(Math.max(espera * 1000, 9000), 30000) : undefined } }));
+        }
         throw error;
     }),
     admin: {

@@ -17,11 +17,13 @@ const oyentes = new Set();
 const publicar = () => oyentes.forEach((fn) => fn(pila));
 const quitar = (id) => { pila = pila.filter((a) => a.id !== id); publicar(); };
 
-export const avisar = (texto, tipo = 'ok') => {
+// `clave`: avisos del mismo asunto (p. ej. «el servicio de IA se llenó») no se apilan aunque cambie el texto.
+// `dura`: milisegundos en pantalla, si el aviso necesita más que lo normal.
+export const avisar = (texto, tipo = 'ok', { clave = '', dura = 0 } = {}) => {
     if (!texto) return;
     // El mismo aviso repetido no se apila: se renueva.
-    pila = pila.filter((a) => a.confirmar || a.texto !== texto);
-    pila = [...pila, { id: siguiente++, texto, tipo }].slice(-5);
+    pila = pila.filter((a) => a.confirmar || (a.texto !== texto && (!clave || a.clave !== clave)));
+    pila = [...pila, { id: siguiente++, texto, tipo, clave, dura }].slice(-5);
     publicar();
 };
 
@@ -49,7 +51,7 @@ const Tarjeta = ({ aviso }) => {
     // Los avisos se van solos (se detienen con el ratón encima); las preguntas esperan la respuesta.
     useEffect(() => {
         if (aviso.confirmar || pausa) return undefined;
-        const t = setTimeout(() => quitar(aviso.id), DURA[aviso.tipo] || 5000);
+        const t = setTimeout(() => quitar(aviso.id), aviso.dura || DURA[aviso.tipo] || 5000);
         return () => clearTimeout(t);
     }, [aviso, pausa]);
     useEffect(() => { if (aviso.confirmar) primero.current?.focus({ preventScroll: true }); }, [aviso]);
@@ -81,7 +83,7 @@ const Avisos = () => {
     useEffect(() => { oyentes.add(setLista); return () => { oyentes.delete(setLista); }; }, []);
     // Avisos que llegan de fuera de React (el cliente del API): window.dispatchEvent(new CustomEvent('psia:aviso', { detail })).
     useEffect(() => {
-        const oir = (e) => avisar(e.detail?.texto, e.detail?.tipo);
+        const oir = (e) => avisar(e.detail?.texto, e.detail?.tipo, { clave: e.detail?.clave, dura: e.detail?.dura });
         window.addEventListener('psia:aviso', oir);
         return () => window.removeEventListener('psia:aviso', oir);
     }, []);

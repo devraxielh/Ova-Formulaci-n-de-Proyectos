@@ -1457,3 +1457,47 @@ test('los grupos del administrador arrastran las secciones habilitadas y respeta
     const fila = (await admin('/admin/log')).body.log.find((l) => l.action === 'Eliminó un grupo' && l.detail.includes(vacio));
     assert.match(fila.actor, /en la cuenta de profe-dueno/);
 });
+
+test('IA llena: se dice cuánto falta para que vuelva y, mientras tanto, no se le vuelve a pedir', async () => {
+    const http = await import('node:http');
+    let llamadas = 0;
+    let respuesta = 'diario';
+    const ia = http.createServer((req, res) => {
+        req.resume();
+        req.on('end', () => {
+            llamadas += 1;
+            res.setHeader('Content-Type', 'application/json');
+            if (respuesta === 'diario') { res.statusCode = 429; return res.end(JSON.stringify({ error: { message: 'Rate limit reached on tokens per day (TPD): Limit 200000, Used 199990. Please try again in 12m3.5s.' } })); }
+            if (respuesta === 'sin-tiempo') { res.statusCode = 429; return res.end(JSON.stringify({ error: { message: 'Too many requests.' } })); }
+            return res.end(JSON.stringify({ choices: [{ message: { content: 'hola' } }] }));
+        });
+    });
+    await new Promise((r) => { ia.listen(0, '127.0.0.1', r); });
+    const puerto = PORT + 6;
+    const dir = path.join(tmp, 'ia-llena');
+    const hijo = spawn(process.execPath, ['index.js'], { cwd: path.join(root, 'server'), env: { ...process.env, PORT: String(puerto), DB_PATH: path.join(dir, 'a.db'), BACKUP_DIR: path.join(dir, 'copias'), NODE_ENV: 'test', OPENALEX_API_KEY: '', SEMANTIC_SCHOLAR_API_KEY: '', SMTP_HOST: '', RULEX_API_KEY: '', GROQ_API_KEY: 'clave-de-prueba', GROQ_URL: `http://127.0.0.1:${ia.address().port}/v1/chat/completions`, ADMIN_INITIAL_PASSWORD: 'inicial-de-prueba' } });
+    try {
+        const base = `http://127.0.0.1:${puerto}/api`;
+        for (let i = 0; i < 50; i += 1) { try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* arrancando */ } await new Promise((r) => setTimeout(r, 100)); }
+        let cookie = '';
+        const api = async (ruta, method = 'GET', body) => { const res = await fetch(base + ruta, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) }); const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0]; return { status: res.status, body: await res.json().catch(() => ({})) }; };
+        await api('/auth/login', 'POST', { email: 'admin', password: 'inicial-de-prueba' });
+        await api('/auth/password', 'POST', { current: 'inicial-de-prueba', next: clave() });
+        const pedir = () => api('/ai/chat', 'POST', { messages: [{ role: 'user', content: 'hola' }] });
+
+        const llena = await pedir();
+        assert.equal(llena.status, 429);
+        assert.equal(llena.body.code, 'ia_saturada');
+        assert.equal(llena.body.espera, 724); // 12 min 3,5 s
+        assert.equal(llena.body.diario, true);
+        assert.match(llena.body.error, /límite de uso de hoy\. Vuelve a estar disponible en 13 min\./);
+        // Mientras falte tiempo, se responde de una vez, sin volver a llamar al proveedor.
+        const antes = llamadas;
+        const otra = await pedir();
+        assert.deepEqual([otra.status, otra.body.code, llamadas], [429, 'ia_saturada', antes]);
+        assert.ok(otra.body.espera > 700 && otra.body.espera <= 724);
+    } finally {
+        hijo.kill();
+        ia.close();
+    }
+});
