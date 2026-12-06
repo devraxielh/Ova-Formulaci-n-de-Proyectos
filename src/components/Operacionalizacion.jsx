@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useProject, useProjectField } from '../context/ProjectContext';
 import { groq } from '../services/api';
@@ -66,14 +66,7 @@ const Operacionalizacion = () => {
         }
     };
 
-    // Al abrir la pestaña por primera vez con la tabla vacía y los objetivos ya escritos, se llena sola.
-    const intento = useRef(false);
-    useEffect(() => {
-        if (intento.current || yaSugerida || filasValidas(filas).length || !especificos.length) return;
-        intento.current = true;
-        conIA(true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [yaSugerida, especificos.length]);
+    // La tabla se genera con el botón «Generar desde mis objetivos»: nunca sola al abrir la pestaña.
 
     const sinCubrir = especificos.map((_, i) => i + 1).filter((n) => !filasValidas(filas).some((f) => f.objetivo === n));
 

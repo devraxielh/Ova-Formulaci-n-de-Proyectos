@@ -156,14 +156,7 @@ const Constructor = ({ intro, onNavigate }) => {
         if (!(await confirmar({ texto: '¿Volver a redactar el resumen?', detalle: `Se ${conOrigen.length === 1 ? 'reemplaza la parte' : `reemplazan las ${conOrigen.length} partes`} que ${conOrigen.length === 1 ? 'sale' : 'salen'} de tu proyecto (${conOrigen.map((key) => PARTES.find((x) => x.key === key).label.toLowerCase()).join(', ')}) con lo que tienes escrito hoy. Lo anterior queda en el historial de versiones.`, aceptar: 'Volver a redactar' }))) return undefined;
         return redactar(conOrigen);
     };
-    // La primera vez, con el resumen vacío, se redacta solo con lo que ya haya en el proyecto.
-    const yaRedacto = useRef(false);
-    useEffect(() => {
-        if (yaRedacto.current || !project?.id || !conOrigen.length || PARTES_IA.some((key) => !vacia(key))) return;
-        yaRedacto.current = true;
-        redactar(conOrigen);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [project?.id, conOrigen.length]);
+    // La IA redacta solo cuando se toca «Redactar con mi proyecto»: nunca sola al abrir.
     const agregarClave = (valor) => {
         const v = clean(valor).toLowerCase();
         if (!v || f.claves.includes(v) || f.claves.length >= 6) return;
@@ -193,7 +186,7 @@ const Constructor = ({ intro, onNavigate }) => {
                             {redactando ? <Loader2 size={16} className="res-gira" /> : <Wand2 size={16} />} {redactando ? 'Redactando tu resumen…' : porRedactar.length ? 'Redactar con mi proyecto' : 'Volver a redactar con mi proyecto'}
                         </button>
                     )}
-                    {conOrigen.length < PARTES_IA.length && <p className="res-faltan">{conOrigen.length === 0 ? 'El resumen se redacta solo con lo que escribas en ' : 'Falta por escribir: '}{PARTES_IA.filter((key) => !fuentes[key]).map((key) => ORIGEN[key].nombre).join(', ')}.{conOrigen.length > 0 ? ' Cuando lo completes, vuelve aquí para redactar esa parte.' : ''}</p>}
+                    {conOrigen.length < PARTES_IA.length && <p className="res-faltan">{conOrigen.length === 0 ? 'Puedes escribir o pegar cada parte. El botón «Redactar con mi proyecto» aparece cuando escribas: ' : 'Aún no escritas en tu proyecto: '}{PARTES_IA.filter((key) => !fuentes[key]).map((key) => ORIGEN[key].nombre).join(', ')}.{conOrigen.length > 0 ? ' Mientras tanto, puedes escribir o pegar esas partes aquí.' : ''}</p>}
                     <button type="button" className="ide-btn ide-btn--primary" disabled={!texto} onClick={save}><CheckCircle2 size={17} /> Guardar mi resumen</button>
                     {saved && <p className="ide-feedback ide-feedback--ok" role="status"><CheckCircle2 size={16} /><span>Guardado. Ya aparece después del título en Mi proyecto.</span></p>}
                 </div>
@@ -204,21 +197,10 @@ const Constructor = ({ intro, onNavigate }) => {
                     {PARTES.map((p) => (
                         <div className="input-group pla-part" data-active={active === p.key} key={p.key}>
                             <label htmlFor={`res-${p.key}`}><mark data-part={p.color} data-active="true">{PARTES.indexOf(p) || '·'}</mark> {p.label} <small className="res-cuenta">{countWords(f[p.key])} palabras</small></label>
-                            {ORIGEN[p.key] && !fuentes[p.key] && vacia(p.key) ? (
-                                // Su sección todavía no está escrita: la parte queda desactivada hasta que lo esté.
-                                <div className="int-auto" data-lista="false" id={`res-${p.key}`} aria-disabled="true">
-                                    <p className="int-auto-texto">Se redactará sola cuando completes «{ORIGEN[p.key].nombre}».</p>
-                                    <small>
-                                        Esta parte sale de esa sección de tu proyecto: {p.hint.charAt(0).toLowerCase() + p.hint.slice(1)}
-                                        {onNavigate && <> <button type="button" className="ide-link" onClick={() => onNavigate(ORIGEN[p.key].seccion)}>Ir a {ORIGEN[p.key].nombre}</button></>}
-                                    </small>
-                                </div>
-                            ) : (
                                 <>
                                     <textarea id={`res-${p.key}`} className="textarea-field" rows={p.key === 'resultados' ? 4 : 3} value={f[p.key]} onFocus={() => setActive(p.key)} onChange={(e) => { touch(); update({ [p.key]: e.target.value }); }} placeholder={`Ej: ${ejemplos[p.key] || p.placeholder}`} />
-                                    <small className="ide-field-hint">{p.hint}{ORIGEN[p.key] && !fuentes[p.key] ? ` Su sección («${ORIGEN[p.key].nombre}») aún no está escrita: este texto lo pusiste a mano.` : ''}</small>
+                                    <small className="ide-field-hint">{p.hint}{ORIGEN[p.key] && !fuentes[p.key] ? ` Puedes escribirla o pegarla; cuando completes «${ORIGEN[p.key].nombre}», también podrás redactarla con el botón.` : ''}</small>
                                 </>
-                            )}
                         </div>
                     ))}
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import EditorRico from './EditorRico';
-import { AlertTriangle, BookOpen, CheckCircle2, Clock, Eye, Target, Wand2, XCircle } from 'lucide-react';
+import { AlertTriangle, BookOpen, CheckCircle2, Clock, Download, Eye, Target, Wand2, XCircle } from 'lucide-react';
+import { confirmar } from './Avisos';
 import SlideDeck, { Opciones, Pestanas } from './deck/SlideDeck';
 import { useProject, useProjectField } from '../context/ProjectContext';
 import { useAutoGuardar } from '../hooks/useAutoGuardar';
@@ -80,7 +81,7 @@ const PARTES = [
     {
         key: 'objetivo', label: 'Objetivo y pregunta', color: 'donde',
         what: 'Presenta lo que busca tu investigación: tu objetivo general y tu pregunta, tal como están en tu proyecto.',
-        hint: 'Sale de tus Objetivos y de tu Pregunta.',
+        hint: 'El objetivo general y la pregunta, en una o dos oraciones. Escríbelo, pégalo o tráelo con el botón.',
         placeholder: 'Ej: En consecuencia, esta investigación tiene como objetivo analizar los factores asociados a…, para responder a la pregunta: ¿…?',
         conectores: ['En consecuencia,', 'Por lo anterior,', 'Este estudio tiene como objetivo', 'Así, se busca responder'],
     },
@@ -135,7 +136,7 @@ export const metodoDesdeMetodologia = (data) => {
     return `Para ello, se desarrolla un estudio ${lista(rasgos)}${quien ? `, con ${conLos(quien)}` : ''}${quien && donde ? ` de ${donde}` : ''}${tecnicas.length ? `, mediante ${lista(tecnicas)}` : ''}.`;
 };
 
-// «Objetivo y pregunta» también es automático: sale de los Objetivos y de la Pregunta, tal como están en el proyecto.
+// «Objetivo y pregunta» se puede traer de los Objetivos y de la Pregunta, tal como están en el proyecto.
 export const objetivoDesdeProyecto = (data) => {
     const general = generalDe(data.objetivos, data.objetivoGeneral);
     const pregunta = clean(data.pregunta);
@@ -365,23 +366,20 @@ const Constructor = ({ intro, onNavigate }) => {
     const [active, setActive] = useState('contexto');
     const ejemplos = borradores(data);
 
-    // «Método» es automático: se copia de la Metodología cada vez que cambia. Mientras la Metodología no esté,
-    // la parte queda desactivada (y conserva lo que tuviera de antes, para no borrar trabajo).
+    // «Objetivo y pregunta» y «Método» también se escriben (o pegan) aquí. Si el proyecto ya tiene esas secciones,
+    // un botón trae su texto; nada se llena solo ni queda bloqueado esperando otra sección.
     const metodoAuto = metodoDesdeMetodologia(data);
-    useEffect(() => {
-        if (metodoAuto && f.metodo !== metodoAuto) update({ metodo: metodoAuto });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [metodoAuto]);
-    // «Objetivo y pregunta» funciona igual: se llena sola con el objetivo general y la pregunta, y se actualiza con ellos.
     const objetivoAuto = objetivoDesdeProyecto(data);
-    useEffect(() => {
-        if (objetivoAuto && f.objetivo !== objetivoAuto) update({ objetivo: objetivoAuto });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [objetivoAuto]);
-    // Partes que no se escriben aquí: de dónde salen y qué decir mientras falta su origen.
-    const AUTO = {
-        metodo: { valor: metodoAuto, falta: 'Se llenará sola cuando completes tu Metodología (enfoque y tipo de investigación).', lista: 'Sale de tu Metodología y se actualiza sola. Para cambiarla, edita la Metodología.', pendiente: 'Esta parte no se escribe aquí: sale de tu Metodología.', destino: 'metodologia', ir: 'Ir a Metodología', definir: 'Definir la Metodología' },
-        objetivo: { valor: objetivoAuto, falta: 'Se llenará sola cuando redactes tu objetivo general (y tu pregunta de investigación).', lista: `Sale de tus Objetivos${clean(data.pregunta) ? ' y de tu Pregunta' : ''} y se actualiza sola. Para cambiarla, edita ${clean(data.pregunta) ? 'esas clases' : 'los Objetivos'}.`, pendiente: 'Esta parte no se escribe aquí: sale de tus Objetivos y de tu Pregunta.', destino: 'objetivos', ir: 'Ir a Objetivos', definir: 'Redactar los Objetivos' },
+    const TRAER = {
+        objetivo: { valor: objetivoAuto, boton: `Traer de mis Objetivos${clean(data.pregunta) ? ' y mi Pregunta' : ''}`, falta: 'Cuando redactes tus Objetivos, aquí podrás traerlos con un botón.', destino: 'objetivos', ir: 'Ir a Objetivos' },
+        metodo: { valor: metodoAuto, boton: 'Traer de mi Metodología', falta: 'Cuando completes tu Metodología (enfoque y tipo), aquí podrás traerla con un botón.', destino: 'metodologia', ir: 'Ir a Metodología' },
+    };
+    const traer = async (key) => {
+        const t = TRAER[key];
+        if (!t?.valor) return;
+        if (clean(f[key]) && clean(f[key]) !== clean(t.valor) && !(await confirmar({ texto: '¿Reemplazar lo que escribiste?', detalle: 'Se cambia el texto de esta parte por el que sale de tu proyecto.', aceptar: 'Reemplazar' }))) return;
+        setSaved(false);
+        update({ [key]: t.valor });
     };
 
     const text = assemble(f);
@@ -398,7 +396,7 @@ const Constructor = ({ intro, onNavigate }) => {
     const componer = () => {
         setSaved(false);
         const patch = {};
-        PARTES.forEach((parte) => { if (!AUTO[parte.key] && !String(f[parte.key] || '').trim() && ejemplos[parte.key]) patch[parte.key] = ejemplos[parte.key]; });
+        PARTES.forEach((parte) => { if (!String(f[parte.key] || '').trim() && ejemplos[parte.key]) patch[parte.key] = ejemplos[parte.key]; });
         update(patch);
     };
     const save = () => {
@@ -409,7 +407,7 @@ const Constructor = ({ intro, onNavigate }) => {
     // Guardado automático: lo redactado pasa a Mi proyecto sin tener que tocar «Guardar».
     useAutoGuardar(text, save);
     const meterState = words === 0 ? 'empty' : words < MIN_PALABRAS ? 'short' : words <= MAX_PALABRAS ? 'ok' : 'over';
-    const vacios = PARTES.filter((parte) => !AUTO[parte.key] && !String(f[parte.key] || '').trim() && ejemplos[parte.key]).length;
+    const vacios = PARTES.filter((parte) => !String(f[parte.key] || '').trim() && ejemplos[parte.key]).length;
 
     return (
         <div className="pla-builder-wrap">
@@ -441,15 +439,13 @@ const Constructor = ({ intro, onNavigate }) => {
                                 <mark data-part={parte.color} data-active="true">{index + 1}</mark> {parte.label}
                             </label>
                             <small className="jus-what">{parte.what}</small>
-                            {AUTO[parte.key] ? (
-                                <div className="int-auto" data-lista={Boolean(AUTO[parte.key].valor)} aria-live="polite">
-                                    <p id={`int-${parte.key}`} className="int-auto-texto">{AUTO[parte.key].valor || clean(f[parte.key]) || AUTO[parte.key].falta}</p>
-                                    <small>
-                                        {AUTO[parte.key].valor ? AUTO[parte.key].lista : AUTO[parte.key].pendiente}
-                                        {onNavigate && <> <button type="button" className="ide-link" onClick={() => onNavigate(AUTO[parte.key].destino)}>{AUTO[parte.key].valor ? AUTO[parte.key].ir : AUTO[parte.key].definir}</button></>}
-                                    </small>
+                            {TRAER[parte.key] && (
+                                <div className="int-traer">
+                                    {TRAER[parte.key].valor
+                                        ? <button type="button" className="ide-btn ide-btn--ghost" onClick={() => traer(parte.key)}><Download size={15} aria-hidden="true" /> {TRAER[parte.key].boton}</button>
+                                        : <small>{TRAER[parte.key].falta}{onNavigate && <> <button type="button" className="ide-link" onClick={() => onNavigate(TRAER[parte.key].destino)}>{TRAER[parte.key].ir}</button></>}</small>}
                                 </div>
-                            ) : (
+                            )}
                             <>
                             <EditorRico
                                 id={`int-${parte.key}`}
@@ -469,7 +465,6 @@ const Constructor = ({ intro, onNavigate }) => {
                                 ))}
                             </div>
                             </>
-                            )}
                         </div>
                     ))}
                 </form>
@@ -484,7 +479,7 @@ const Constructor = ({ intro, onNavigate }) => {
                                     {String(f[parte.key]).trim()}
                                 </p>
                             ))
-                            : <span className="tit-empty">«Objetivo y pregunta» y «Método» se llenan solos con tu proyecto. Para los demás, toca «Armar un borrador con mi proyecto» o escríbelos; Tab en una caja vacía escribe su ejemplo.</span>}
+                            : <span className="tit-empty">Escribe o pega cada parte. «Objetivo y pregunta» y «Método» se pueden traer de tu proyecto con su botón; para las demás, toca «Armar un borrador con mi proyecto». Tab en una caja vacía escribe su ejemplo.</span>}
                     </div>
                 </aside>
             </div>
