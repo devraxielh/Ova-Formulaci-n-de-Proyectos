@@ -3,6 +3,8 @@ import { SoloPresentacion } from '../../context/SoloPresentacion';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Maximize2, Minimize2, Pause, Play, Presentation, RotateCcw, X, XCircle } from 'lucide-react';
 import Citar from './Citar';
+import Escuchar from './Escuchar';
+import Enfoque from './Enfoque';
 import RevisarIA from './RevisarIA';
 import Redactar from './Redactar';
 import { campoDe, fijarValor, placeholderDe, valorDe } from './campo';
@@ -272,6 +274,8 @@ const Mazo = ({ sections, slides, label, renderSlide, teoria, finish, soloVer = 
                         {!enModal && !soloVer && <RevisarIA etiqueta={label} />}
                         {!enModal && !soloVer && <Redactar stageRef={stageRef} />}
                         {!enModal && !soloVer && <Citar stageRef={stageRef} />}
+                        {!enModal && !soloVer && <Escuchar />}
+                        {!enModal && !soloVer && sinPasos && <Enfoque />}
                         {/* En la página no hay tiempo ni pantalla completa: eso es de la presentación. */}
                         {!sinPasos && <Temporizador key={slide.id} minutes={slide.min} />}
                         {!sinPasos && canFullscreen && (

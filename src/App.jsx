@@ -7,6 +7,7 @@ import { api } from './services/api';
 import { SECCIONES_MENU, seccionesBloqueadas } from './data/secciones';
 import { SoloPresentacion } from './context/SoloPresentacion';
 import Avisos from './components/Avisos';
+import { enfoqueActivo, oirEnfoque, ponerEnfoque } from './services/enfoque';
 import './components/Proyecto.css';
 
 // Cada página se descarga solo cuando se abre: la primera carga del sitio es mucho más liviana.
@@ -150,6 +151,19 @@ function App() {
 
     // Los compañeros ven en qué sección está cada uno.
     useEffect(() => { setSection(activeTab); }, [activeTab, setSection]);
+    // Modo enfoque: se sale al cambiar de herramienta, al cerrar sesión o con Esc (si no hay una ventana abierta encima).
+    const [enfoque, setEnfoque] = useState(enfoqueActivo());
+    useEffect(() => oirEnfoque(setEnfoque), []);
+    useEffect(() => { ponerEnfoque(false); }, [activeTab, user?.id]);
+    useEffect(() => {
+        if (!enfoque) return undefined;
+        const tecla = (e) => {
+            if (e.key !== 'Escape' || document.querySelector('[role="dialog"], [role="alertdialog"], .esc-panel')) return;
+            ponerEnfoque(false);
+        };
+        window.addEventListener('keydown', tecla);
+        return () => window.removeEventListener('keydown', tecla);
+    }, [enfoque]);
 
     const resolver = async (choice) => {
         setResolviendo(true);
@@ -352,6 +366,7 @@ function App() {
         <div className="app-container">
             {prestada}
             <Avisos />
+            {enfoque && <button type="button" className="enf-salir" onClick={() => ponerEnfoque(false)}>Salir del modo enfoque <kbd>Esc</kbd></button>}
             {/* Mobile Header */}
             <header className="mobile-header">
                 <button

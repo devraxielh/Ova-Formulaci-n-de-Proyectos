@@ -1,0 +1,32 @@
+/* Lectura en voz alta: panel flotante abajo a la izquierda, sobre el contenido */
+.esc-panel { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 70; width: min(40rem, calc(100vw - 2rem)); max-height: min(70vh, 34rem); display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem 1rem; border-radius: 1rem; background: #fff; border: 1px solid #c7d2fe; box-shadow: 0 18px 48px -16px rgb(30 27 75 / 0.45); color: #1e293b; }
+.esc-panel > * { flex: none; }
+.esc-panel > .esc-lista { flex: 1 1 auto; }
+.esc-panel header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.esc-panel header b { display: inline-flex; align-items: center; gap: 0.4rem; color: #312e81; }
+.esc-cerrar { display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 0.5rem; background: transparent; color: #475569; cursor: pointer; }
+.esc-cerrar:hover { background: #f1f5f9; }
+.esc-actual { margin: 0; padding: 0.7rem 0.85rem; border-radius: 0.7rem; background: #eef2ff; color: #1e1b4b; font-size: 1.05rem; line-height: 1.55; min-height: 3.2rem; }
+.esc-controles { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.esc-controles > button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid #c7d2fe; border-radius: 999px; background: #fff; color: #3730a3; cursor: pointer; }
+.esc-controles > button:disabled { opacity: 0.4; cursor: default; }
+.esc-controles > .esc-play { width: 2.8rem; height: 2.8rem; background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.esc-cuenta { font-size: 0.85rem; color: #64748b; font-variant-numeric: tabular-nums; }
+.esc-vel { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: #475569; }
+.esc-vel select { min-height: 2.2rem; padding: 0.2rem 1.8rem 0.2rem 0.5rem; }
+.esc-lista { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 0.15rem; min-height: 0; }
+.esc-lista button { width: 100%; padding: 0.35rem 0.55rem; border: 0; border-radius: 0.45rem; background: transparent; color: #334155; font: inherit; font-size: 0.9rem; line-height: 1.45; text-align: left; cursor: pointer; }
+.esc-lista button:hover { background: #f8fafc; }
+.esc-lista li[data-actual="true"] button { background: #fef9c3; color: #1e293b; }
+.esc-nota { margin: 0; font-size: 0.8rem; color: #64748b; }
+@media (max-width: 900px) { .esc-btn span { display: none; } }
+
+/* Modo enfoque: solo la hoja de trabajo, centrada; el menú, los encabezados y las ayudas se esconden. */
+@media (max-width: 900px) { .enf-btn span { display: none; } }
+.enf-btn[aria-pressed="true"] { background: #312e81; color: #fff; border-color: #312e81; }
+.modo-enfoque .sidebar, .modo-enfoque .sidebar-overlay, .modo-enfoque .mobile-header, .modo-enfoque .sidebar-pista,
+.modo-enfoque .main-content > header, .modo-enfoque .ide-keys, .modo-enfoque .ide-nav--solo { display: none !important; }
+.modo-enfoque .main-content { margin: 0 !important; padding: 1.25rem clamp(0.75rem, 4vw, 3rem) !important; background: #f8fafc; }
+.modo-enfoque .main-content .ide-deck { max-width: 62rem; margin-inline: auto; }
+.enf-salir { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 60; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; border: 1px solid #c7d2fe; border-radius: 999px; background: rgb(255 255 255 / 0.92); color: #3730a3; font-size: 0.85rem; cursor: pointer; box-shadow: 0 4px 14px -6px rgb(30 27 75 / 0.35); }
+.enf-salir:hover { background: #eef2ff; }
