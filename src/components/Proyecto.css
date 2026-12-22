@@ -1489,3 +1489,5 @@
 .pro-tema-ie img { height: 40px; width: auto; max-width: 70px; object-fit: contain; }
 .pro-tema-ie select { flex: 0 1 220px; min-height: 40px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; }
 .pro-temas[data-sin-efecto="true"] { opacity: 0.45; }
+.pro-galeria-head--compartidos { margin-top: 0.6rem; padding-top: 0.9rem; border-top: 1px solid #e2e8f0; }
+.pro-galeria-head--compartidos h2 svg { color: #0f766e; }

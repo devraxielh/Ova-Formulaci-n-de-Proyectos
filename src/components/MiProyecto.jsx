@@ -115,6 +115,31 @@ const MiProyecto = ({ onNavigate }) => {
         }
     };
 
+    // Tarjeta de un proyecto en la galería (propios arriba, compartidos aparte).
+    const compartidos = projects.filter((item) => item.shared);
+    const tarjeta = (item) => {
+        const abierto = item.id === project.id;
+        const avance = abierto ? porcentaje : Number(item.avance) || 0;
+        const titulo = abierto ? String(data?.titulo || '').trim() : item.titulo;
+        return (
+            <li key={item.id}>
+                <button type="button" className="pro-tarjeta" data-abierto={abierto} aria-current={abierto ? 'true' : undefined} onClick={() => { if (!abierto) run(() => openProject(item.id)); }}>
+                    <span className="pro-tarjeta-top">
+                        <span className="pro-tarjeta-icono" aria-hidden="true">{item.shared ? <Users size={18} /> : <FolderOpen size={18} />}</span>
+                        {abierto ? <i className="pro-tarjeta-chip" data-tipo="abierto">Abierto</i> : item.shared ? <i className="pro-tarjeta-chip">Compartido</i> : null}
+                    </span>
+                    <b>{item.name}</b>
+                    <span className="pro-tarjeta-titulo">{titulo || 'Aún sin título de investigación'}</span>
+                    <span className="pro-tarjeta-barra" aria-hidden="true"><i style={{ width: `${avance}%` }} /></span>
+                    <span className="pro-tarjeta-pie">
+                        <span>{avance} % de avance</span>
+                        <span>{item.shared ? `De ${item.ownerName}` : haceCuanto(item.updatedAt)}</span>
+                    </span>
+                </button>
+            </li>
+        );
+    };
+
     const saveName = () => {
         const clean = name.trim();
         if (!clean) {
@@ -375,28 +400,7 @@ const MiProyecto = ({ onNavigate }) => {
                         {user.role !== 'admin' && <small>Propios: {propios} de {cupo} autorizados</small>}
                     </div>
                     <ul className="pro-tarjetas">
-                        {projects.map((item) => {
-                            const abierto = item.id === project.id;
-                            const avance = abierto ? porcentaje : Number(item.avance) || 0;
-                            const titulo = abierto ? String(data?.titulo || '').trim() : item.titulo;
-                            return (
-                                <li key={item.id}>
-                                    <button type="button" className="pro-tarjeta" data-abierto={abierto} aria-current={abierto ? 'true' : undefined} onClick={() => { if (!abierto) run(() => openProject(item.id)); }}>
-                                        <span className="pro-tarjeta-top">
-                                            <span className="pro-tarjeta-icono" aria-hidden="true">{item.shared ? <Users size={18} /> : <FolderOpen size={18} />}</span>
-                                            {abierto ? <i className="pro-tarjeta-chip" data-tipo="abierto">Abierto</i> : item.shared ? <i className="pro-tarjeta-chip">Compartido</i> : null}
-                                        </span>
-                                        <b>{item.name}</b>
-                                        <span className="pro-tarjeta-titulo">{titulo || 'Aún sin título de investigación'}</span>
-                                        <span className="pro-tarjeta-barra" aria-hidden="true"><i style={{ width: `${avance}%` }} /></span>
-                                        <span className="pro-tarjeta-pie">
-                                            <span>{avance} % de avance</span>
-                                            <span>{item.shared ? `De ${item.ownerName}` : haceCuanto(item.updatedAt)}</span>
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
+                        {projects.filter((item) => !item.shared).map(tarjeta)}
                         <li>
                             <button type="button" className="pro-tarjeta pro-tarjeta--nueva" disabled={propios >= cupo} onClick={() => run(() => createProject('Proyecto nuevo'))}>
                                 <Plus size={26} aria-hidden="true" />
@@ -405,6 +409,17 @@ const MiProyecto = ({ onNavigate }) => {
                             </button>
                         </li>
                     </ul>
+                    {compartidos.length > 0 && (
+                        <>
+                            <div className="pro-galeria-head pro-galeria-head--compartidos">
+                                <h2 id="pro-compartidos-titulo"><Users size={19} aria-hidden="true" /> Compartidos contigo</h2>
+                                <small>Proyectos de compañeros que te invitaron a su equipo: los editas con ellos, pero no cuentan en tu cupo.</small>
+                            </div>
+                            <ul className="pro-tarjetas" aria-labelledby="pro-compartidos-titulo">
+                                {compartidos.map(tarjeta)}
+                            </ul>
+                        </>
+                    )}
                 </section>
             ) : (
                 <div className="pro-callout">
