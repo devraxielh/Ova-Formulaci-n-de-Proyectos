@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Maximize2, Minimize2, Pause, Play, Presentation, RotateCcw, X, XCircle } from 'lucide-react';
 import Citar from './Citar';
 import Escuchar from './Escuchar';
+import PromptIA from './PromptIA';
 import Enfoque from './Enfoque';
 import RevisarIA from './RevisarIA';
 import Redactar from './Redactar';
@@ -275,6 +276,7 @@ const Mazo = ({ sections, slides, label, renderSlide, teoria, finish, soloVer = 
                         {!enModal && !soloVer && <Redactar stageRef={stageRef} />}
                         {!enModal && !soloVer && <Citar stageRef={stageRef} />}
                         {!enModal && !soloVer && <Escuchar />}
+                        {!enModal && !soloVer && <PromptIA />}
                         {!enModal && !soloVer && sinPasos && <Enfoque />}
                         {/* En la página no hay tiempo ni pantalla completa: eso es de la presentación. */}
                         {!sinPasos && <Temporizador key={slide.id} minutes={slide.min} />}

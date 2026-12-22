@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useProject } from '../../context/ProjectContext';
 import { buildDocument, documentText } from '../../services/projectDoc';
 import { oracionesDe, vozEspanol } from '../../services/lectura';
@@ -66,7 +67,7 @@ const Escuchar = () => {
             <button type="button" className="ria-btn esc-btn" onClick={() => (abierto ? cerrar() : setAbierto(true))} aria-expanded={abierto} title="Escuchar esta sección en voz alta">
                 <Headphones size={16} aria-hidden="true" /> <span>Escuchar</span>
             </button>
-            {abierto && (
+            {abierto && createPortal(
                 <div className="esc-panel" role="region" aria-label="Lectura en voz alta">
                     <header>
                         <b><Headphones size={16} aria-hidden="true" /> Escuchar la sección</b>
@@ -100,7 +101,8 @@ const Escuchar = () => {
                             <p className="esc-nota">Se lee lo guardado en la sección. Toca una oración para oírla desde ahí.{voz ? '' : ' No se encontró una voz en español en este equipo: se usa la voz por defecto.'}</p>
                         </>
                     )}
-                </div>
+                </div>,
+                document.body,
             )}
         </>
     );
